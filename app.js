@@ -571,8 +571,11 @@
   (function () {
     var h = location.hash || '';
     if (h.indexOf('#p=') !== 0) return;
+    var trozos = h.slice(3).split('&t=');
+    var code = trozos[0], tab = trozos[1] || '';
     var ok = false;
-    try { ok = cargarCodigo(h); } catch (e) { ok = false; }
+    try { ok = cargarCodigo(code); } catch (e) { ok = false; }
+    if (ok && ['porra', 'clasif', 'cementerio', 'pandilla'].indexOf(tab) >= 0) { S.ui.tab = tab; render(); }
     history.replaceState(null, '', location.pathname + location.search);
     if (ok) setTimeout(function () { toast('Porra cargada del enlace'); }, 200);
   })();
