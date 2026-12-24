@@ -536,6 +536,7 @@
       return true;
     }).sort(function (a, b) { return a.n.localeCompare(b.n, 'es'); });
     var lleno = j.picks.length >= MAX;
+    if (!lista.length) { grid.innerHTML = '<li class="empty" style="grid-column:1/-1">Nadie con ese nombre en el catálogo.</li>'; return; }
     grid.innerHTML = lista.map(function (p) {
       var sel = j.picks.indexOf(p.n) >= 0, m = muerto(p.n), dis = !!m;
       return '<li><button class="ficha' + (m ? ' muerto' : '') + '" data-act="pick" data-v="' + esc(p.n) + '" aria-pressed="' + sel + '"' + (dis ? ' disabled' : '') + '>' +
