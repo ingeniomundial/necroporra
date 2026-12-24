@@ -35,6 +35,7 @@
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function todos() { return PERSONAS.concat(S.extra.map(function (x) { return { n: x.n, c: x.c || 'otros', d: x.d || '', a: x.a || null, s: -1 }; })); }
   function porNombre(n) { var t = todos(); for (var i = 0; i < t.length; i++) if (t[i].n === n) return t[i]; return null; }
+  function buscaNombre(n) { var t = todos(), ql = String(n).toLowerCase(); for (var i = 0; i < t.length; i++) { if (t[i].n.toLowerCase() === ql) return t[i]; } return null; }
   function muerto(n) { for (var i = 0; i < S.bajas.length; i++) if (S.bajas[i].n === n) return S.bajas[i]; return null; }
   function anioDe(iso) { return iso ? Number(String(iso).slice(0, 4)) : null; }
   function cuota(p) {
@@ -475,7 +476,8 @@
       if (muerto(nom)) { toast('Ese ya está apuntado como baja'); return; }
       if (jf.picks.indexOf(nom) >= 0) { toast('Ya lo tienes en el boleto'); return; }
       if (jf.picks.length >= MAX) { toast('Ya tienes ' + MAX + ': quita uno primero'); return; }
-      if (!porNombre(nom)) { S.extra.push({ n: nom, c: 'otros', d: '' }); }
+      var yaEsta = buscaNombre(nom);
+      if (yaEsta) { nom = yaEsta.n; } else { S.extra.push({ n: nom, c: 'otros', d: '' }); }
       jf.picks.push(nom);
       S.ui.q = ''; S.ui.cat = 'todas';
       save(); render(); toast('«' + nom + '» dentro del boleto');
@@ -484,7 +486,8 @@
     if (act === 'candadd') {
       var nom2 = String(v || '').trim().replace(/\s+/g, ' ').slice(0, 40);
       if (!nom2) return;
-      if (!porNombre(nom2)) { S.extra.push({ n: nom2, c: 'otros', d: '' }); save(); }
+      var ya2 = buscaNombre(nom2);
+      if (ya2) { nom2 = ya2.n; } else { S.extra.push({ n: nom2, c: 'otros', d: '' }); save(); }
       selModal = nom2;
       var ds = document.getElementById('dsearch'); if (ds) ds.value = '';
       pintaCandidatos(''); pintaFechaExtra();
