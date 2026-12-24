@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Necroporra</title>
+<meta name="description" content="La porra de la muerte de la pandilla">
+<meta name="theme-color" content="#0b2616">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b2616'/%3E%3Ccircle cx='16' cy='14' r='7' fill='%23ffd23f'/%3E%3Crect x='12' y='20' width='8' height='6' rx='2' fill='%23ffd23f'/%3E%3Ccircle cx='13.6' cy='13' r='2.1' fill='%230b2616'/%3E%3Ccircle cx='18.4' cy='13' r='2.1' fill='%230b2616'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<div class="focos" aria-hidden="true"><div class="lit"></div><i></i><i></i><i></i><i></i></div>
+
+<div class="wrap">
+  <header class="top">
+    <button class="brand" id="brand" title="Necroporra">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a8 8 0 0 0-8 8c0 2.4 1 4.1 2.4 5.3.5.4.6.8.6 1.3v.9c0 .8.6 1.5 1.4 1.5h.9v1.5c0 .8.7 1.5 1.5 1.5h2.4c.8 0 1.5-.7 1.5-1.5V19h.9c.8 0 1.4-.7 1.4-1.5v-.9c0-.5.1-.9.6-1.3C19 14.1 20 12.4 20 10a8 8 0 0 0-8-8Zm-3 9.2a1.9 1.9 0 1 1 0-3.8 1.9 1.9 0 0 1 0 3.8Zm6 0a1.9 1.9 0 1 1 0-3.8 1.9 1.9 0 0 1 0 3.8ZM12 13.4l1.3 2.2h-2.6L12 13.4Z"/></svg>
+      Necroporra
+    </button>
+    <div class="top-actions">
+      <button class="iconbtn" id="themeBtn" aria-label="Cambiar tema" title="Modo claro / oscuro">◐</button>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="hero-l">
+      <div class="jlabel" id="porraName">Necroporra</div>
+      <div class="progress" id="porraSub"></div>
+    </div>
+    <div class="bajas">
+      <div class="jnum" id="bajasNum">0</div>
+      <div class="jcap">bajas</div>
+    </div>
+  </section>
+
+  <nav class="tabs" role="tablist" aria-label="Secciones">
+    <button class="tab" role="tab" data-act="tab" data-v="porra">Porra</button>
+    <button class="tab" role="tab" data-act="tab" data-v="clasif">Clasificación</button>
+    <button class="tab" role="tab" data-act="tab" data-v="cementerio">Cementerio</button>
+    <button class="tab" role="tab" data-act="tab" data-v="pandilla">Pandilla</button>
+  </nav>
+
+  <main class="fadebox">
+    <div id="panel"></div>
+  </main>
+</div>
+
+<div id="modalRoot"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="datos.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
