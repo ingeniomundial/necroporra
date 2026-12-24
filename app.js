@@ -33,11 +33,27 @@
     return y;
   }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function todos() { return PERSONAS.concat(S.extra.map(function (x) { return { n: x.n, c: x.c || 'otros', d: x.d, s: -1 }; })); }
+  function todos() { return PERSONAS.concat(S.extra.map(function (x) { return { n: x.n, c: x.c || 'otros', d: x.d || '', a: x.a || null, s: -1 }; })); }
   function porNombre(n) { var t = todos(); for (var i = 0; i < t.length; i++) if (t[i].n === n) return t[i]; return null; }
   function muerto(n) { for (var i = 0; i < S.bajas.length; i++) if (S.bajas[i].n === n) return S.bajas[i]; return null; }
-  function cuota(p) { var e = edad(p.d); if (e == null) return 10; return Math.max(5, 100 - e); }
-  function puntosDe(p, fecha) { var e = edad(p.d, fecha); if (e == null) return 10; return Math.max(5, 100 - e); }
+  function anioDe(iso) { return iso ? Number(String(iso).slice(0, 4)) : null; }
+  function cuota(p) {
+    if (p.d) { var e = edad(p.d); if (e != null) return Math.max(5, 100 - e); }
+    if (p.a) return Math.max(5, 100 - (Number(hoyISO().slice(0, 4)) - p.a));
+    return null;
+  }
+  function cuotaTxt(p) { var c = cuota(p); return c == null ? '?' : String(c); }
+  function puntosDe(p, fecha) {
+    if (p.d) { var e = edad(p.d, fecha); if (e != null) return Math.max(5, 100 - e); }
+    if (p.a) return Math.max(5, 100 - (anioDe(fecha || hoyISO()) - p.a));
+    return 10;
+  }
+  function edadTxt(p, fecha) {
+    var e = p.d ? edad(p.d, fecha) : null;
+    if (e != null) return e + ' años';
+    if (p.a) return '~' + (anioDe(fecha || hoyISO()) - p.a) + ' años';
+    return 'sin fecha';
+  }
   function iniciales(n) {
     var parts = String(n).replace(/[()]/g, '').trim().split(/\s+/);
     return ((parts[0] || '?')[0] + (parts[1] ? parts[1][0] : '')).toUpperCase();
@@ -53,6 +69,7 @@
     var j = S.jugadores.filter(function (x) { return x.id === S.ui.jugador; })[0];
     return j || S.jugadores[0];
   }
+  function pl(n, uno, muchos) { return n + ' ' + (n === 1 ? uno : muchos); }
   function fmtFecha(iso) { if (!iso) return ''; var p = iso.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
   function totalJugador(j) {
     var pts = 0, aciertos = 0;
@@ -138,7 +155,8 @@
     h += '<div id="slipwrap">' + slipInner(j) + '</div>';
 
     h += '<div class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2a8 8 0 1 0 4.9 14.3l5.4 5.4 1.4-1.4-5.4-5.4A8 8 0 0 0 10 2Zm0 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12Z"/></svg>' +
-      '<input id="q" type="search" placeholder="Buscar famoso..." value="' + esc(S.ui.q) + '" autocomplete="off"></div>';
+      '<input id="q" type="search" placeholder="Escribe un nombre..." value="' + esc(S.ui.q) + '" autocomplete="off"></div>' +
+      '<div class="libre-hint">Escribe <b>el nombre que quieras</b>: si no está en la lista, lo añades tú y cuenta igual.</div>';
 
     h += '<div class="seg">';
     h += '<button data-act="cat" data-v="todas" aria-pressed="' + (S.ui.cat === 'todas') + '">Todas</button>';
@@ -148,30 +166,7 @@
     });
     h += '</div>';
 
-    var q = S.ui.q.trim().toLowerCase();
-    var lista = todos().filter(function (p) {
-      if (S.ui.cat !== 'todas' && p.c !== S.ui.cat) return false;
-      if (q && p.n.toLowerCase().indexOf(q) < 0) return false;
-      return true;
-    }).sort(function (a, b) { return a.n.localeCompare(b.n, 'es'); });
-
-    if (!lista.length) {
-      h += '<div class="empty">Nadie con ese nombre en el catálogo. En la pestaña Pandilla puedes añadir nombres a mano.</div>';
-    } else {
-      h += '<ul class="grid">';
-      lista.forEach(function (p) {
-        var sel = j.picks.indexOf(p.n) >= 0;
-        var m = muerto(p.n);
-        var dis = !!m;
-        h += '<li><button class="ficha' + (m ? ' muerto' : '') + '" data-act="pick" data-v="' + esc(p.n) + '" aria-pressed="' + sel + '"' + (dis ? ' disabled' : '') + '>' +
-          avatarHTML(p, 52) +
-          '<span class="fnombre">' + esc(p.n) + '</span>' +
-          '<span class="cuota">' + cuota(p) + '</span>' +
-          '<span class="fcat">' + (CATS[p.c] || 'Otros') + '</span>' +
-          '</button></li>';
-      });
-      h += '</ul>';
-    }
+    h += '<div id="resultados">' + resultadosHTML(j) + '</div>';
     return h;
   }
 
@@ -186,7 +181,7 @@
 
     var h = '<div class="ptiles">' +
       '<div class="ptile"><div class="ptile-label">Jugadores</div><div class="ptile-val">' + S.jugadores.length + '</div></div>' +
-      '<div class="ptile"><div class="ptile-label">Bajas</div><div class="ptile-val">' + S.bajas.length + '</div><div class="ptile-sub">' + fichas + ' fichas puestas</div></div>' +
+      '<div class="ptile"><div class="ptile-label">Bajas</div><div class="ptile-val">' + S.bajas.length + '</div><div class="ptile-sub">' + pl(fichas, 'ficha puesta', 'fichas puestas') + '</div></div>' +
       '<div class="ptile"><div class="ptile-label">Puntos</div><div class="ptile-val">' + repartidos + '</div><div class="ptile-sub">repartidos</div></div>' +
       '</div>';
 
@@ -199,7 +194,7 @@
       h += '<li class="' + cls + '" data-act="verjugador" data-v="' + esc(f.j.id) + '" style="cursor:pointer"><div class="rankbar" style="width:' + Math.round((f.t.pts / max) * 100) + '%"></div>' +
         '<div class="pos">' + pos + '</div>' +
         '<div class="who">' + avatarHTML({ n: f.j.nombre, s: -1 }, 34) +
-        '<div><div class="wname">' + esc(f.j.nombre) + '</div><div class="wsub">' + f.t.aciertos + ' aciertos · ' + f.j.picks.length + ' fichas</div></div></div>' +
+        '<div><div class="wname">' + esc(f.j.nombre) + '</div><div class="wsub">' + pl(f.t.aciertos, 'acierto', 'aciertos') + ' · ' + pl(f.j.picks.length, 'ficha', 'fichas') + '</div></div></div>' +
         '<div class="pts">' + f.t.pts + '</div></li>';
     });
     h += '</ul>';
@@ -216,11 +211,10 @@
     h += '<ul class="dlist">';
     lista.forEach(function (b) {
       var p = porNombre(b.n) || { n: b.n, s: -1 };
-      var e = edad(p.d, b.f);
       var pts = puntosDe(p, b.f);
       var quien = S.jugadores.filter(function (j) { return j.picks.indexOf(b.n) >= 0; });
       h += '<li class="drow">' + avatarHTML(p, 40) +
-        '<div><div class="dname">' + esc(b.n) + '</div><div class="dmeta">' + fmtFecha(b.f) + (e != null ? ' · ' + e + ' años' : '') + '</div></div>' +
+        '<div><div class="dname">' + esc(b.n) + '</div><div class="dmeta">' + fmtFecha(b.f) + ' · ' + edadTxt(p, b.f) + '</div></div>' +
         '<div class="dpts">+' + pts + '</div>' +
         '<div class="quienes">' +
         (quien.length
@@ -252,7 +246,7 @@
       h += '</ul>';
     }
     h += '<div class="rowbtns"><button class="ghost" data-act="addplayer">＋ Añadir jugador</button>' +
-      '<button class="ghost" data-act="addperson">＋ Añadir famoso al catálogo</button></div>';
+      '<button class="ghost" data-act="addperson">＋ Añadir un nombre a mano</button></div>';
 
     h += '<div class="sliphead"><span class="sliptitle">La porra</span></div>' +
       '<div class="field"><label for="pn">Nombre</label><input id="pn" value="' + esc(S.porra.nombre) + '" maxlength="34"></div>' +
@@ -320,11 +314,22 @@
     var ul = document.getElementById('cand');
     if (!ul) return;
     var lista = listaCandidatos(filtro);
-    if (!lista.length) { ul.innerHTML = '<li style="cursor:default"><span class="cn muted">Sin resultados</span></li>'; return; }
-    ul.innerHTML = lista.map(function (p) {
+    var q = String(filtro || '').trim();
+    var exacto = q && todos().some(function (p) { return p.n.toLowerCase() === q.toLowerCase(); });
+    var h = '';
+    if (q.length >= 2 && !exacto) {
+      h += '<li data-act="candadd" data-v="' + esc(q) + '" class="' + (selModal === q ? 'sel' : '') + '">' +
+        '<span class="cn">＋ Añadir «' + esc(q) + '»</span><span class="cc">y apuntarlo</span></li>';
+    }
+    if (!lista.length && !h) {
+      ul.innerHTML = '<li style="cursor:default"><span class="cn muted">Escribe el nombre y dale a añadir.</span></li>';
+      return;
+    }
+    h += lista.map(function (p) {
       return '<li data-act="candsel" data-v="' + esc(p.n) + '" class="' + (selModal === p.n ? 'sel' : '') + '">' +
-        avatarHTML(p, 32) + '<span class="cn">' + esc(p.n) + '</span><span class="cc">' + (CATS[p.c] || '') + ' · ' + cuota(p) + '</span></li>';
+        avatarHTML(p, 32) + '<span class="cn">' + esc(p.n) + '</span><span class="cc">' + (CATS[p.c] || '') + ' · ' + cuotaTxt(p) + '</span></li>';
     }).join('');
+    ul.innerHTML = h;
   }
 
   function modalBaja() {
@@ -332,12 +337,15 @@
     modalRoot.innerHTML = '<div class="modal-backdrop" data-act="closebg"><div class="modal">' +
       '<h2>Apuntar una baja</h2><p>Elige quién la ha palmado y el día.</p>' +
       '<div class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2a8 8 0 1 0 4.9 14.3l5.4 5.4 1.4-1.4-5.4-5.4A8 8 0 0 0 10 2Zm0 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12Z"/></svg>' +
-      '<input id="dsearch" type="search" placeholder="Buscar..." autocomplete="off"></div>' +
+      '<input id="dsearch" type="search" placeholder="Escribe un nombre..." autocomplete="off"></div>' +
+      '<div class="libre-hint">Si no está en la lista, se añade tal cual.</div>' +
       '<ul class="cand" id="cand"></ul>' +
+      '<div id="fechaextra"></div>' +
       '<div class="field"><label for="dfecha">Fecha</label><input id="dfecha" type="date" value="' + hoyISO() + '"></div>' +
       '<div class="rowbtns"><button class="ghost" data-act="close">Cancelar</button><button class="primary" data-act="deathsave">Apuntar</button></div>' +
       '</div></div>';
     pintaCandidatos('');
+    pintaFechaExtra();
     setTimeout(function () { var i = document.getElementById('dsearch'); if (i) i.focus(); }, 50);
   }
 
@@ -350,14 +358,25 @@
       var b = muerto(n);
       var pts = b ? puntosDe(p, b.f) : 0;
       return '<li class="drow">' + avatarHTML(p, 34) +
-        '<div><div class="dname">' + esc(n) + '</div><div class="dmeta">' + (b ? 'la palmó el ' + fmtFecha(b.f) : 'vivo · cuota ' + cuota(p)) + '</div></div>' +
+        '<div><div class="dname">' + esc(n) + '</div><div class="dmeta">' + (b ? 'la palmó el ' + fmtFecha(b.f) : 'vivo · cuota ' + cuotaTxt(p)) + '</div></div>' +
         '<div class="dpts" style="' + (b ? '' : 'color:var(--muted)') + '">' + (b ? '+' + pts : '—') + '</div></li>';
     }).join('');
     modalRoot.innerHTML = '<div class="modal-backdrop" data-act="closebg"><div class="modal">' +
-      '<h2>' + esc(j.nombre) + '</h2><p>' + t.pts + ' puntos · ' + t.aciertos + ' aciertos · ' + j.picks.length + '/' + MAX + ' fichas</p>' +
+      '<h2>' + esc(j.nombre) + '</h2><p>' + t.pts + ' puntos · ' + pl(t.aciertos, 'acierto', 'aciertos') + ' · ' + j.picks.length + '/' + MAX + ' fichas</p>' +
       '<ul class="dlist">' + (filas || '<li class="empty">Sin boleto todavía.</li>') + '</ul>' +
       '<div class="rowbtns"><button class="ghost" data-act="close">Cerrar</button></div>' +
       '</div></div>';
+  }
+
+  /* si el elegido no tiene fecha, deja apuntar el año para que los puntos salgan bien */
+  function pintaFechaExtra() {
+    var caja = document.getElementById('fechaextra');
+    if (!caja) return;
+    var p = selModal ? porNombre(selModal) : null;
+    if (p && !p.d) {
+      caja.innerHTML = '<div class="field"><label for="danio">Año en que nació (opcional, para los puntos)</label>' +
+        '<input id="danio" type="number" inputmode="numeric" min="1900" max="2026" placeholder="' + (p.a || '1935') + '" value="' + (p.a || '') + '"></div>';
+    } else { caja.innerHTML = ''; }
   }
 
   function modalImport() {
@@ -449,12 +468,39 @@
       return;
     }
     if (act === 'verjugador') { modalJugadorVer(v); return; }
+    if (act === 'addfree') {
+      var jf = jugadorActual(); if (!jf) return;
+      var nom = String(v || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+      if (!nom) return;
+      if (muerto(nom)) { toast('Ese ya está apuntado como baja'); return; }
+      if (jf.picks.indexOf(nom) >= 0) { toast('Ya lo tienes en el boleto'); return; }
+      if (jf.picks.length >= MAX) { toast('Ya tienes ' + MAX + ': quita uno primero'); return; }
+      if (!porNombre(nom)) { S.extra.push({ n: nom, c: 'otros', d: '' }); }
+      jf.picks.push(nom);
+      S.ui.q = ''; S.ui.cat = 'todas';
+      save(); render(); toast('«' + nom + '» dentro del boleto');
+      return;
+    }
+    if (act === 'candadd') {
+      var nom2 = String(v || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+      if (!nom2) return;
+      if (!porNombre(nom2)) { S.extra.push({ n: nom2, c: 'otros', d: '' }); save(); }
+      selModal = nom2;
+      var ds = document.getElementById('dsearch'); if (ds) ds.value = '';
+      pintaCandidatos(''); pintaFechaExtra();
+      return;
+    }
     if (act === 'deathnew') { modalBaja(); return; }
-    if (act === 'candsel') { selModal = v; pintaCandidatos(document.getElementById('dsearch').value); return; }
+    if (act === 'candsel') { selModal = v; pintaCandidatos(document.getElementById('dsearch').value); pintaFechaExtra(); return; }
     if (act === 'deathsave') {
       if (!selModal) { toast('Elige a quién'); return; }
       var f = document.getElementById('dfecha').value || hoyISO();
       if (muerto(selModal)) { toast('Ya estaba apuntado'); return; }
+      var pi = porNombre(selModal), anioEl = document.getElementById('danio');
+      if (pi && !pi.d && anioEl && anioEl.value) {
+        for (var z = 0; z < S.extra.length; z++) { if (S.extra[z].n === pi.n) S.extra[z].a = Number(anioEl.value); }
+        save();
+      }
       S.bajas.push({ n: selModal, f: f }); save(); cerrarModal(); render(); toast('Baja apuntada');
       return;
     }
@@ -520,28 +566,47 @@
   });
 
   document.addEventListener('input', function (e) {
-    if (e.target.id === 'q') { S.ui.q = e.target.value; save(); renderGridOnly(); }
+    if (e.target.id === 'q') {
+      S.ui.q = e.target.value; save();
+      var jj = jugadorActual(), caja = document.getElementById('resultados');
+      if (jj && caja) caja.innerHTML = resultadosHTML(jj); else render();
+    }
     if (e.target.id === 'dsearch') { pintaCandidatos(e.target.value); }
   });
 
-  // al escribir en el buscador solo se repinta la rejilla, para no perder el foco
-  function renderGridOnly() {
-    var j = jugadorActual(); if (!j) return;
-    var grid = document.querySelector('.grid');
-    if (!grid) { render(); return; }
-    var q = S.ui.q.trim().toLowerCase();
+  /* lista filtrada + fila de "añadir lo que he escrito" */
+  function resultadosHTML(j) {
+    var q = S.ui.q.trim();
+    var ql = q.toLowerCase();
     var lista = todos().filter(function (p) {
       if (S.ui.cat !== 'todas' && p.c !== S.ui.cat) return false;
-      if (q && p.n.toLowerCase().indexOf(q) < 0) return false;
+      if (ql && p.n.toLowerCase().indexOf(ql) < 0) return false;
       return true;
     }).sort(function (a, b) { return a.n.localeCompare(b.n, 'es'); });
-    var lleno = j.picks.length >= MAX;
-    if (!lista.length) { grid.innerHTML = '<li class="empty" style="grid-column:1/-1">Nadie con ese nombre en el catálogo.</li>'; return; }
-    grid.innerHTML = lista.map(function (p) {
+    var exacto = ql && todos().some(function (p) { return p.n.toLowerCase() === ql; });
+
+    var h = '';
+    if (q.length >= 2 && !exacto) {
+      var ya = j.picks.indexOf(q) >= 0;
+      h += '<button class="addfree" data-act="addfree" data-v="' + esc(q) + '">' +
+        '<span class="mas">＋</span><span>Añadir <b>«' + esc(q) + '»</b>' + (ya ? ' (ya está en el boleto)' : ' al boleto') + '</span></button>';
+    }
+    if (!lista.length) {
+      h += '<div class="empty">Nada con ese nombre en la lista de casa. Escribe arriba y dale a añadir: entra igual que cualquier otro.</div>';
+      return h;
+    }
+    h += '<ul class="grid">';
+    lista.forEach(function (p) {
       var sel = j.picks.indexOf(p.n) >= 0, m = muerto(p.n), dis = !!m;
-      return '<li><button class="ficha' + (m ? ' muerto' : '') + '" data-act="pick" data-v="' + esc(p.n) + '" aria-pressed="' + sel + '"' + (dis ? ' disabled' : '') + '>' +
-        avatarHTML(p, 52) + '<span class="fnombre">' + esc(p.n) + '</span><span class="cuota">' + cuota(p) + '</span><span class="fcat">' + (CATS[p.c] || 'Otros') + '</span></button></li>';
-    }).join('');
+      h += '<li><button class="ficha' + (m ? ' muerto' : '') + (p.d || p.a ? '' : ' libres') + '" data-act="pick" data-v="' + esc(p.n) + '" aria-pressed="' + sel + '"' + (dis ? ' disabled' : '') + '>' +
+        avatarHTML(p, 52) +
+        '<span class="fnombre">' + esc(p.n) + '</span>' +
+        '<span class="cuota">' + cuotaTxt(p) + '</span>' +
+        '<span class="fcat">' + (p.d || p.a ? (CATS[p.c] || 'Otros') : 'a mano') + '</span>' +
+        '</button></li>';
+    });
+    h += '</ul>';
+    return h;
   }
 
   /* ---------- tema ---------- */
