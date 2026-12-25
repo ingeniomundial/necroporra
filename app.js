@@ -37,23 +37,9 @@
   function porNombre(n) { var t = todos(); for (var i = 0; i < t.length; i++) if (t[i].n === n) return t[i]; return null; }
   function buscaNombre(n) { var t = todos(), ql = String(n).toLowerCase(); for (var i = 0; i < t.length; i++) { if (t[i].n.toLowerCase() === ql) return t[i]; } return null; }
   function muerto(n) { for (var i = 0; i < S.bajas.length; i++) if (S.bajas[i].n === n) return S.bajas[i]; return null; }
-  function anioDe(iso) { return iso ? Number(String(iso).slice(0, 4)) : null; }
-  function cuota(p) {
-    if (p.d) { var e = edad(p.d); if (e != null) return Math.max(5, 100 - e); }
-    if (p.a) return Math.max(5, 100 - (Number(hoyISO().slice(0, 4)) - p.a));
-    return null;
-  }
-  function cuotaTxt(p) { var c = cuota(p); return c == null ? '?' : String(c); }
-  function puntosDe(p, fecha) {
-    if (p.d) { var e = edad(p.d, fecha); if (e != null) return Math.max(5, 100 - e); }
-    if (p.a) return Math.max(5, 100 - (anioDe(fecha || hoyISO()) - p.a));
-    return 10;
-  }
   function edadTxt(p, fecha) {
     var e = p.d ? edad(p.d, fecha) : null;
-    if (e != null) return e + ' años';
-    if (p.a) return '~' + (anioDe(fecha || hoyISO()) - p.a) + ' años';
-    return 'sin fecha';
+    return e != null ? e + ' años' : '';
   }
   function iniciales(n) {
     var parts = String(n).replace(/[()]/g, '').trim().split(/\s+/);
@@ -73,9 +59,9 @@
   function pl(n, uno, muchos) { return n + ' ' + (n === 1 ? uno : muchos); }
   function fmtFecha(iso) { if (!iso) return ''; var p = iso.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
   function totalJugador(j) {
-    var pts = 0, aciertos = 0;
-    j.picks.forEach(function (n) { var b = muerto(n); if (b) { var p = porNombre(n); if (p) { pts += puntosDe(p, b.f); aciertos++; } } });
-    return { pts: pts, aciertos: aciertos };
+    var aciertos = 0;
+    j.picks.forEach(function (n) { if (muerto(n)) aciertos++; });
+    return { aciertos: aciertos };
   }
   function diasHasta(iso) {
     var a = new Date(hoyISO() + 'T00:00:00'), b = new Date(iso + 'T00:00:00');
@@ -175,28 +161,28 @@
   function panelClasif() {
     if (!S.jugadores.length) return '<div class="empty">Todavía no hay pandilla. Monta la porra en la primera pestaña.</div>';
     var filas = S.jugadores.map(function (j) { return { j: j, t: totalJugador(j) }; });
-    filas.sort(function (a, b) { return b.t.pts - a.t.pts || b.t.aciertos - a.t.aciertos || a.j.nombre.localeCompare(b.j.nombre, 'es'); });
-    var max = Math.max.apply(null, filas.map(function (f) { return f.t.pts; }).concat([1]));
-    var repartidos = filas.reduce(function (s, f) { return s + f.t.pts; }, 0);
+    filas.sort(function (a, b) { return b.t.aciertos - a.t.aciertos || a.j.nombre.localeCompare(b.j.nombre, 'es'); });
+    var max = Math.max.apply(null, filas.map(function (f) { return f.t.aciertos; }).concat([1]));
+    var acertadas = filas.reduce(function (s, f) { return s + f.t.aciertos; }, 0);
     var fichas = S.jugadores.reduce(function (s, j) { return s + j.picks.length; }, 0);
 
     var h = '<div class="ptiles">' +
       '<div class="ptile"><div class="ptile-label">Jugadores</div><div class="ptile-val">' + S.jugadores.length + '</div></div>' +
       '<div class="ptile"><div class="ptile-label">Bajas</div><div class="ptile-val">' + S.bajas.length + '</div><div class="ptile-sub">' + pl(fichas, 'ficha puesta', 'fichas puestas') + '</div></div>' +
-      '<div class="ptile"><div class="ptile-label">Puntos</div><div class="ptile-val">' + repartidos + '</div><div class="ptile-sub">repartidos</div></div>' +
+      '<div class="ptile"><div class="ptile-label">Aciertos</div><div class="ptile-val">' + acertadas + '</div><div class="ptile-sub">bajas acertadas</div></div>' +
       '</div>';
 
-    if (!S.bajas.length) h += '<div class="notice">Todavía no ha palmado nadie de la lista. Cuando caiga alguien, apúntalo en el cementerio y aquí salen los puntos.</div>';
+    if (!S.bajas.length) h += '<div class="notice">Todavía no ha palmado nadie de la lista. Cuando caiga alguien, apúntalo en el cementerio y aquí salen las bajas acertadas.</div>';
 
     h += '<ul class="rank">';
     filas.forEach(function (f, i) {
       var pos = i + 1;
       var cls = pos === 1 ? 'm1' : pos === 2 ? 'm2' : pos === 3 ? 'm3' : '';
-      h += '<li class="' + cls + '" data-act="verjugador" data-v="' + esc(f.j.id) + '" style="cursor:pointer"><div class="rankbar" style="width:' + Math.round((f.t.pts / max) * 100) + '%"></div>' +
+      h += '<li class="' + cls + '" data-act="verjugador" data-v="' + esc(f.j.id) + '" style="cursor:pointer"><div class="rankbar" style="width:' + Math.round((f.t.aciertos / max) * 100) + '%"></div>' +
         '<div class="pos">' + pos + '</div>' +
         '<div class="who">' + avatarHTML({ n: f.j.nombre, s: -1 }, 34) +
-        '<div><div class="wname">' + esc(f.j.nombre) + '</div><div class="wsub">' + pl(f.t.aciertos, 'acierto', 'aciertos') + ' · ' + pl(f.j.picks.length, 'ficha', 'fichas') + '</div></div></div>' +
-        '<div class="pts">' + f.t.pts + '</div></li>';
+        '<div><div class="wname">' + esc(f.j.nombre) + '</div><div class="wsub">' + pl(f.j.picks.length, 'ficha', 'fichas') + '</div></div></div>' +
+        '<div class="pts">' + f.t.aciertos + '</div></li>';
     });
     h += '</ul>';
     return h;
@@ -212,14 +198,14 @@
     h += '<ul class="dlist">';
     lista.forEach(function (b) {
       var p = porNombre(b.n) || { n: b.n, s: -1 };
-      var pts = puntosDe(p, b.f);
       var quien = S.jugadores.filter(function (j) { return j.picks.indexOf(b.n) >= 0; });
+      var edad = edadTxt(p, b.f);
       h += '<li class="drow">' + avatarHTML(p, 40) +
-        '<div><div class="dname">' + esc(b.n) + '</div><div class="dmeta">' + fmtFecha(b.f) + ' · ' + edadTxt(p, b.f) + '</div></div>' +
-        '<div class="dpts">+' + pts + '</div>' +
+        '<div><div class="dname">' + esc(b.n) + '</div><div class="dmeta">' + fmtFecha(b.f) + (edad ? ' · ' + edad : '') + '</div></div>' +
+        '<div></div>' +
         '<div class="quienes">' +
         (quien.length
-          ? quien.map(function (j) { return '<span class="chip hit">' + esc(j.nombre) + '<b>+' + pts + '</b></span>'; }).join('')
+          ? quien.map(function (j) { return '<span class="chip hit">' + esc(j.nombre) + '</span>'; }).join('')
           : '<span class="chip">nadie lo tenía</span>') +
         '<button class="link danger" data-act="deldeath" data-v="' + esc(b.n) + '">quitar</button>' +
         '</div></li>';
@@ -238,7 +224,7 @@
       S.jugadores.forEach(function (j) {
         var t = totalJugador(j);
         h += '<li class="drow">' + avatarHTML({ n: j.nombre, s: -1 }, 34) +
-          '<div><div class="dname">' + esc(j.nombre) + '</div><div class="dmeta">' + j.picks.length + '/' + MAX + ' fichas · ' + t.pts + ' pts</div></div>' +
+          '<div><div class="dname">' + esc(j.nombre) + '</div><div class="dmeta">' + j.picks.length + '/' + MAX + ' fichas · ' + pl(t.aciertos, 'acierto', 'aciertos') + '</div></div>' +
           '<div class="rowbtns" style="margin:0">' +
           '<button class="link" data-act="renameplayer" data-v="' + esc(j.id) + '">renombrar</button>' +
           '<button class="link danger" data-act="delplayer" data-v="' + esc(j.id) + '">borrar</button>' +
@@ -261,7 +247,7 @@
       '<button class="ghost" data-act="import">Pegar un enlace</button></div>';
 
     h += '<div class="sliphead"><span class="sliptitle">Cómo va</span></div>' +
-      '<div class="notice" style="border-left-color:var(--ok)">Cada uno elige 10 nombres. Cuando alguien de la lista la palma, quien lo tenga apunta <b>100 − los años que tenía</b> (mínimo 5). Gana quien más sume. Los puntos se recalculan solos al apuntar la baja, con la edad del día en que la palmó.</div>';
+      '<div class="notice" style="border-left-color:var(--ok)">Cada uno elige 10 nombres. Cuando alguien de la lista la palma, se apunta en el cementerio y <b>quien lo tuviera suma una baja acertada</b>. Gana quien acierte más. Nada de puntos: solo cuántas has clavado.</div>';
 
     h += '<div class="rowbtns" style="margin-top:16px"><button class="link danger" data-act="reset">Empezar de cero</button></div>';
     return h;
@@ -294,7 +280,7 @@
 
   function modalPersona() {
     modalRoot.innerHTML = '<div class="modal-backdrop" data-act="closebg"><div class="modal">' +
-      '<h2>Añadir al catálogo</h2><p>Para nombres que no estén en la lista. Con fecha de nacimiento, si la sabes, para que la cuota salga bien.</p>' +
+      '<h2>Añadir al catálogo</h2><p>Para nombres que no estén en la lista. La fecha de nacimiento es opcional.</p>' +
       '<div class="field"><label for="npn">Nombre</label><input id="npn" maxlength="40" autocomplete="off"></div>' +
       '<div class="field"><label for="npd">Nacimiento (opcional)</label><input id="npd" type="date"></div>' +
       '<div class="rowbtns"><button class="ghost" data-act="close">Cancelar</button><button class="primary" data-act="saveperson">Añadir</button></div>' +
@@ -328,7 +314,7 @@
     }
     h += lista.map(function (p) {
       return '<li data-act="candsel" data-v="' + esc(p.n) + '" class="' + (selModal === p.n ? 'sel' : '') + '">' +
-        avatarHTML(p, 32) + '<span class="cn">' + esc(p.n) + '</span><span class="cc">' + (CATS[p.c] || '') + ' · ' + cuotaTxt(p) + '</span></li>';
+        avatarHTML(p, 32) + '<span class="cn">' + esc(p.n) + '</span><span class="cc">' + (CATS[p.c] || '') + (muerto(p.n) ? ' · baja' : '') + '</span></li>';
     }).join('');
     ul.innerHTML = h;
   }
@@ -341,12 +327,10 @@
       '<input id="dsearch" type="search" placeholder="Escribe un nombre..." autocomplete="off"></div>' +
       '<div class="libre-hint">Si no está en la lista, se añade tal cual.</div>' +
       '<ul class="cand" id="cand"></ul>' +
-      '<div id="fechaextra"></div>' +
       '<div class="field"><label for="dfecha">Fecha</label><input id="dfecha" type="date" value="' + hoyISO() + '"></div>' +
       '<div class="rowbtns"><button class="ghost" data-act="close">Cancelar</button><button class="primary" data-act="deathsave">Apuntar</button></div>' +
       '</div></div>';
     pintaCandidatos('');
-    pintaFechaExtra();
     setTimeout(function () { var i = document.getElementById('dsearch'); if (i) i.focus(); }, 50);
   }
 
@@ -357,27 +341,14 @@
     var filas = j.picks.map(function (n) {
       var p = porNombre(n) || { n: n, s: -1 };
       var b = muerto(n);
-      var pts = b ? puntosDe(p, b.f) : 0;
       return '<li class="drow">' + avatarHTML(p, 34) +
-        '<div><div class="dname">' + esc(n) + '</div><div class="dmeta">' + (b ? 'la palmó el ' + fmtFecha(b.f) : 'vivo · cuota ' + cuotaTxt(p)) + '</div></div>' +
-        '<div class="dpts" style="' + (b ? '' : 'color:var(--muted)') + '">' + (b ? '+' + pts : '—') + '</div></li>';
+        '<div><div class="dname">' + esc(n) + '</div><div class="dmeta">' + (b ? 'baja · ' + fmtFecha(b.f) : 'vivo') + '</div></div></li>';
     }).join('');
     modalRoot.innerHTML = '<div class="modal-backdrop" data-act="closebg"><div class="modal">' +
-      '<h2>' + esc(j.nombre) + '</h2><p>' + t.pts + ' puntos · ' + pl(t.aciertos, 'acierto', 'aciertos') + ' · ' + j.picks.length + '/' + MAX + ' fichas</p>' +
+      '<h2>' + esc(j.nombre) + '</h2><p>' + pl(t.aciertos, 'acierto', 'aciertos') + ' · ' + j.picks.length + '/' + MAX + ' fichas</p>' +
       '<ul class="dlist">' + (filas || '<li class="empty">Sin boleto todavía.</li>') + '</ul>' +
       '<div class="rowbtns"><button class="ghost" data-act="close">Cerrar</button></div>' +
       '</div></div>';
-  }
-
-  /* si el elegido no tiene fecha, deja apuntar el año para que los puntos salgan bien */
-  function pintaFechaExtra() {
-    var caja = document.getElementById('fechaextra');
-    if (!caja) return;
-    var p = selModal ? porNombre(selModal) : null;
-    if (p && !p.d) {
-      caja.innerHTML = '<div class="field"><label for="danio">Año en que nació (opcional, para los puntos)</label>' +
-        '<input id="danio" type="number" inputmode="numeric" min="1900" max="2026" placeholder="' + (p.a || '1935') + '" value="' + (p.a || '') + '"></div>';
-    } else { caja.innerHTML = ''; }
   }
 
   function modalImport() {
@@ -490,20 +461,15 @@
       if (ya2) { nom2 = ya2.n; } else { S.extra.push({ n: nom2, c: 'otros', d: '' }); save(); }
       selModal = nom2;
       var ds = document.getElementById('dsearch'); if (ds) ds.value = '';
-      pintaCandidatos(''); pintaFechaExtra();
+      pintaCandidatos('');
       return;
     }
     if (act === 'deathnew') { modalBaja(); return; }
-    if (act === 'candsel') { selModal = v; pintaCandidatos(document.getElementById('dsearch').value); pintaFechaExtra(); return; }
+    if (act === 'candsel') { selModal = v; pintaCandidatos(document.getElementById('dsearch').value); return; }
     if (act === 'deathsave') {
       if (!selModal) { toast('Elige a quién'); return; }
       var f = document.getElementById('dfecha').value || hoyISO();
       if (muerto(selModal)) { toast('Ya estaba apuntado'); return; }
-      var pi = porNombre(selModal), anioEl = document.getElementById('danio');
-      if (pi && !pi.d && anioEl && anioEl.value) {
-        for (var z = 0; z < S.extra.length; z++) { if (S.extra[z].n === pi.n) S.extra[z].a = Number(anioEl.value); }
-        save();
-      }
       S.bajas.push({ n: selModal, f: f }); save(); cerrarModal(); render(); toast('Baja apuntada');
       return;
     }
@@ -604,7 +570,7 @@
       h += '<li><button class="ficha' + (m ? ' muerto' : '') + (p.d || p.a ? '' : ' libres') + '" data-act="pick" data-v="' + esc(p.n) + '" aria-pressed="' + sel + '"' + (dis ? ' disabled' : '') + '>' +
         avatarHTML(p, 52) +
         '<span class="fnombre">' + esc(p.n) + '</span>' +
-        '<span class="cuota">' + cuotaTxt(p) + '</span>' +
+        '<span class="estado' + (m ? ' baja' : '') + '">' + (m ? 'baja' : 'vivo') + '</span>' +
         '<span class="fcat">' + (p.d || p.a ? (CATS[p.c] || 'Otros') : 'a mano') + '</span>' +
         '</button></li>';
     });
