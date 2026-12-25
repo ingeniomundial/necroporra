@@ -384,6 +384,7 @@
     S.bajas = slim.b || [];
     S.extra = slim.e || [];
     S.ui.jugador = S.jugadores.length ? S.jugadores[0].id : null;
+    S.ui.q = ''; S.ui.cat = 'todas';
     save(); render();
     return true;
   }
